@@ -1,0 +1,100 @@
+# Volunteer Management System — Docker & Kubernetes Infrastructure
+
+Production-oriented, scalable containerized infrastructure for the **Volunteer Management System** (User / Volunteer Portal).
+
+> **Scope Note**: The application includes separate User / Volunteer and Admin Manager portals. Admin Manager access is provisioned server-side; public registration cannot assign administrator roles. The only supported account roles are `volunteer` and `admin_manager`.
+
+---
+
+## Technology Stack
+
+- **Frontend**: React 19, TypeScript, Vite 6, Tailwind CSS 4, Nginx (`nginxinc/nginx-unprivileged:1.27-alpine`)
+- **Backend**: Laravel 12, PHP 8.3+, Laravel Sanctum, REST API, Nginx + PHP-FPM (non-root `www-data`)
+- **Database**: MySQL 8.0
+- **Infrastructure**: Docker, Docker Compose, Kubernetes (Namespace, Deployments, ClusterIP/Headless Services, StatefulSet, PVC, Secrets, ConfigMaps, RBAC, NetworkPolicies, Ingress, HPA), Prometheus & Grafana (optional)
+
+---
+
+## Project Structure
+
+```text
+├── backend/                     # Laravel 12 API + Migrations + StorageService
+│   ├── docker/                  # Non-root Nginx, PHP-FPM, and entrypoint configs
+│   ├── Dockerfile               # Multi-stage (base, development, vendor, production)
+│   └── .dockerignore
+├── frontend/                    # React + TypeScript + Vite + Tailwind CSS
+│   ├── docker/nginx.conf        # Unprivileged Nginx SPA & static caching config
+│   ├── Dockerfile               # Multi-stage (development, builder, production)
+│   └── .dockerignore
+├── kubernetes/                  # Kubernetes manifests & Kustomize overlays
+│   ├── environments/{dev,staging,production}/
+│   ├── monitoring/              # Optional Prometheus & Grafana manifests
+│   ├── scripts/                 # Backup, restore, and local secret scripts
+│   └── *.yaml                   # Core manifests for `kubectl apply -f kubernetes/`
+├── .github/workflows/ci-cd.yml  # CI/CD pipeline (tests, Docker Hub build/push, rolling deploy)
+├── docs/
+│   ├── KUBERNETES_DEPLOYMENT.md
+│   └── BACKUP_AND_RESTORE.md
+├── docker-compose.yml           # Local development stack
+└── docker-compose.prod.yml      # Local production-image verification stack
+```
+
+---
+
+## Quick Start — Local Development (Docker Compose)
+
+1. **Copy environment template** (optional if using defaults):
+   ```bash
+   cp .env.example .env
+   ```
+
+2. **Build and start all services** (`frontend`, `backend`, `database`, `phpmyadmin`):
+   ```bash
+   docker compose up -d --build
+   ```
+
+3. **Verify service health**:
+   ```bash
+   docker compose ps
+   ```
+
+4. **Access local endpoints** (default ports configurable in `.env`):
+   - **Frontend (React + Vite)**: `http://localhost:5174`
+   - **Backend API (Laravel 12)**: `http://localhost:8080/api/health`
+   - **Backend Readiness Probe**: `http://localhost:8080/api/health/ready`
+   - **Prometheus Metrics**: `http://localhost:8080/api/metrics`
+   - **phpMyAdmin**: `http://localhost:8081`
+   - **MySQL 8**: `localhost:3307`
+
+5. **Demo Volunteer Account (seeded in local environment only)**:
+   - Email: `volunteer@example.com`
+   - Password: `Password123!`
+6. **Admin Manager Portal**:
+   - Open `http://localhost:5174/admin/login`.
+   - Provision an account interactively with `docker compose exec backend php artisan vms:create-admin`. The command prompts for a name, email, and password and does not expose a public admin-registration endpoint.
+   - Set `ADMIN_MANAGER_PASSWORD` in the environment when using the local-only admin seeder in automated development/test setups. Do not reuse development credentials outside local environments.
+
+---
+
+## Storage Abstraction (Local PV vs Production S3)
+
+Uploaded files (profile pictures, organization logos, opportunity images, and volunteer certificates) are managed through `App\Services\StorageService` (`backend/config/media.php`), never relying on ephemeral container filesystem storage:
+
+- **Local Development / Single-Node K8s**: `MEDIA_DISK=public` backed by a Docker volume or Kubernetes `PersistentVolumeClaim` (`backend-media-pvc`).
+- **Staging / Production**: Set `MEDIA_DISK=s3` and provide S3-compatible credentials (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_BUCKET`, `AWS_ENDPOINT`, `AWS_DEFAULT_REGION`) via Kubernetes Secrets.
+
+---
+
+## Security & Scaling Highlights
+
+- **Non-Root Containers**: Backend runs as `www-data` (UID `82`); Frontend runs as `nginx` unprivileged (UID `101`); MySQL runs as `mysql` (UID `999`), compliant with Kubernetes `restricted` Pod Security Standard.
+- **No Secrets in Images or Git**: `.dockerignore` and `.gitignore` exclude `.env*`, keys, and `*secret.yaml`. Production secrets live only in Kubernetes Secrets.
+- **Autoscaling (HPA)**: Frontend and Backend scale between **2 and 10 replicas** on CPU (70%) and Memory (80%) targets.
+- **Database Architecture**: MySQL uses a `StatefulSet` + `Headless Service` + `PersistentVolumeClaim`. For production high availability, use a Managed MySQL service or clustered InnoDB topology (documented in [BACKUP_AND_RESTORE.md](docs/BACKUP_AND_RESTORE.md)).
+
+---
+
+## Kubernetes Deployment & Operations
+
+- Full Kubernetes deployment instructions & commands: [docs/KUBERNETES_DEPLOYMENT.md](docs/KUBERNETES_DEPLOYMENT.md)
+- Database backup & restore procedures: [docs/BACKUP_AND_RESTORE.md](docs/BACKUP_AND_RESTORE.md)

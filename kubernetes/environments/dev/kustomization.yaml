@@ -1,0 +1,82 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: volunteer-management
+
+resources:
+  - ../../namespace.yaml
+  - ../../rbac.yaml
+  - ../../frontend-configmap.yaml
+  - ../../frontend-deployment.yaml
+  - ../../frontend-service.yaml
+  - ../../backend-configmap.yaml
+  - ../../backend-storage-pvc.yaml
+  - ../../backend-deployment.yaml
+  - ../../backend-service.yaml
+  - ../../mysql-service.yaml
+  - ../../mysql-statefulset.yaml
+  - ../../ingress.yaml
+
+images:
+  - name: your-dockerhub-user/vms-backend
+    newName: vms-backend
+    newTag: local
+  - name: your-dockerhub-user/vms-frontend
+    newName: vms-frontend
+    newTag: local
+
+patches:
+  - target:
+      kind: ConfigMap
+      name: backend-config
+    patch: |-
+      - op: replace
+        path: /data/APP_ENV
+        value: "local"
+      - op: replace
+        path: /data/APP_DEBUG
+        value: "true"
+      - op: replace
+        path: /data/APP_URL
+        value: "http://localhost:8080"
+      - op: replace
+        path: /data/FRONTEND_URL
+        value: "http://localhost"
+      - op: replace
+        path: /data/CORS_ALLOWED_ORIGINS
+        value: "http://localhost,http://volunteer.local"
+  - target:
+      kind: Deployment
+      name: backend
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+      - op: replace
+        path: /spec/template/spec/initContainers/0/imagePullPolicy
+        value: Never
+      - op: replace
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: Never
+  - target:
+      kind: Deployment
+      name: frontend
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+      - op: replace
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: Never
+  - target:
+      kind: Ingress
+      name: volunteer-management-ingress
+    patch: |-
+      - op: remove
+        path: /spec/tls
+      - op: replace
+        path: /spec/rules/0/host
+        value: volunteer.local
+      - op: replace
+        path: /metadata/annotations/nginx.ingress.kubernetes.io~1ssl-redirect
+        value: "false"

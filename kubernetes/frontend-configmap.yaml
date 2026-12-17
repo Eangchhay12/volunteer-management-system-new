@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frontend-config
+  namespace: volunteer-management
+  labels:
+    app: frontend
+data:
+  APP_ENV: "production"
+  API_BASE_URL: "/api"

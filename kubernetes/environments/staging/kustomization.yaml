@@ -1,0 +1,64 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: volunteer-management-staging
+
+resources:
+  - ../../namespace.yaml
+  - ../../rbac.yaml
+  - ../../network-policies.yaml
+  - ../../frontend-configmap.yaml
+  - ../../frontend-deployment.yaml
+  - ../../frontend-service.yaml
+  - ../../frontend-hpa.yaml
+  - ../../backend-configmap.yaml
+  - ../../backend-deployment.yaml
+  - ../../backend-service.yaml
+  - ../../backend-hpa.yaml
+  - ../../mysql-service.yaml
+  - ../../mysql-statefulset.yaml
+  - ../../ingress.yaml
+
+patches:
+  - target:
+      kind: Namespace
+      name: volunteer-management
+    patch: |-
+      - op: replace
+        path: /metadata/name
+        value: volunteer-management-staging
+  - target:
+      kind: ConfigMap
+      name: backend-config
+    patch: |-
+      - op: replace
+        path: /data/APP_ENV
+        value: "staging"
+      - op: replace
+        path: /data/APP_URL
+        value: "https://staging.volunteer.example.com"
+      - op: replace
+        path: /data/FRONTEND_URL
+        value: "https://staging.volunteer.example.com"
+      - op: replace
+        path: /data/DB_HOST
+        value: "mysql-service.volunteer-management-staging.svc.cluster.local"
+      - op: replace
+        path: /data/MEDIA_DISK
+        value: "s3"
+      - op: replace
+        path: /data/CORS_ALLOWED_ORIGINS
+        value: "https://staging.volunteer.example.com"
+      - op: replace
+        path: /data/SANCTUM_STATEFUL_DOMAINS
+        value: "staging.volunteer.example.com"
+  - target:
+      kind: Ingress
+      name: volunteer-management-ingress
+    patch: |-
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: staging.volunteer.example.com
+      - op: replace
+        path: /spec/rules/0/host
+        value: staging.volunteer.example.com

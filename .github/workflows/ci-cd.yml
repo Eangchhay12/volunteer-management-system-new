@@ -1,0 +1,133 @@
+name: CI/CD Pipeline — Build, Test & Docker Hub Release
+
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+    branches: [main]
+
+env:
+  DOCKERHUB_NAMESPACE: ${{ vars.DOCKERHUB_USERNAME || 'your-dockerhub-user' }}
+
+jobs:
+  test-backend:
+    name: Backend Tests (Laravel 12)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, pdo_sqlite, pdo_mysql, bcmath, gd, zip
+
+      - name: Install Composer dependencies
+        working-directory: backend
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Run PHPUnit test suite
+        working-directory: backend
+        run: ./vendor/bin/phpunit
+
+  test-frontend:
+    name: Frontend Typecheck & Build (React + Vite)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install & build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+
+  build-and-push:
+    name: Build & Push Production Images to Docker Hub
+    needs: [test-backend, test-frontend]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Compute image tags
+        id: meta
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          ENV_TAG=$([[ "${GITHUB_REF}" == "refs/heads/main" ]] && echo "latest" || echo "staging")
+          echo "sha_tag=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "env_tag=${ENV_TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push Backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          target: production
+          push: true
+          tags: |
+            ${{ env.DOCKERHUB_NAMESPACE }}/vms-backend:${{ steps.meta.outputs.sha_tag }}
+            ${{ env.DOCKERHUB_NAMESPACE }}/vms-backend:${{ steps.meta.outputs.env_tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build and push Frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          target: production
+          push: true
+          build-args: |
+            VITE_API_URL=/api
+          tags: |
+            ${{ env.DOCKERHUB_NAMESPACE }}/vms-frontend:${{ steps.meta.outputs.sha_tag }}
+            ${{ env.DOCKERHUB_NAMESPACE }}/vms-frontend:${{ steps.meta.outputs.env_tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy-kubernetes:
+    name: Rolling Update & Rollback Ready Deployment
+    needs: [build-and-push]
+    if: github.event_name == 'push' && vars.KUBE_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure kubectl
+        uses: azure/k8s-set-context@v4
+        with:
+          method: kubeconfig
+          kubeconfig: ${{ secrets.KUBECONFIG }}
+
+      - name: Rolling update deployment images
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          NAMESPACE=$([[ "${GITHUB_REF}" == "refs/heads/main" ]] && echo "volunteer-management" || echo "volunteer-management-staging")
+          kubectl set image deployment/backend backend=${{ env.DOCKERHUB_NAMESPACE }}/vms-backend:${SHORT_SHA} -n "${NAMESPACE}"
+          kubectl set image deployment/frontend frontend=${{ env.DOCKERHUB_NAMESPACE }}/vms-frontend:${SHORT_SHA} -n "${NAMESPACE}"
+          kubectl rollout status deployment/backend -n "${NAMESPACE}" --timeout=180s || {
+            echo "Backend rollout failed; rolling back..."
+            kubectl rollout undo deployment/backend -n "${NAMESPACE}"
+            exit 1
+          }
+          kubectl rollout status deployment/frontend -n "${NAMESPACE}" --timeout=120s || {
+            echo "Frontend rollout failed; rolling back..."
+            kubectl rollout undo deployment/frontend -n "${NAMESPACE}"
+            exit 1
+          }

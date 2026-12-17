@@ -1,0 +1,33 @@
+# Headless Service for StatefulSet stable DNS identity (mysql-0.mysql-headless.volunteer-management.svc.cluster.local)
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql-headless
+  namespace: volunteer-management
+  labels:
+    app: mysql
+spec:
+  clusterIP: None
+  selector:
+    app: mysql
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306
+---
+# ClusterIP Service for application database discovery
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql-service
+  namespace: volunteer-management
+  labels:
+    app: mysql
+spec:
+  type: ClusterIP
+  selector:
+    app: mysql
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: 3306

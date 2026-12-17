@@ -1,0 +1,16 @@
+# PersistentVolumeClaim for local/single-node Kubernetes media storage when MEDIA_DISK=public.
+# For multi-replica production deployments across multiple nodes, set MEDIA_DISK=s3
+# in ConfigMap/Secret and use S3-compatible object storage instead.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backend-media-pvc
+  namespace: volunteer-management
+  labels:
+    app: backend
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi

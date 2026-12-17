@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+.volunteer-theme-dark {
+  background-color: #0f172a;
+  color: #e2e8f0;
+  color-scheme: dark;
+}
+
+.volunteer-theme-dark .bg-white,
+.volunteer-theme-dark .bg-white\/95 {
+  background-color: #1e293b !important;
+}
+
+.volunteer-theme-dark .bg-slate-50 {
+  background-color: #0f172a !important;
+}
+
+.volunteer-theme-dark .bg-slate-100 {
+  background-color: #334155 !important;
+}
+
+.volunteer-theme-dark .text-slate-900,
+.volunteer-theme-dark .text-slate-800 {
+  color: #f1f5f9 !important;
+}
+
+.volunteer-theme-dark .text-slate-700,
+.volunteer-theme-dark .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+.volunteer-theme-dark .text-slate-500,
+.volunteer-theme-dark .text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+.volunteer-theme-dark .border-slate-200,
+.volunteer-theme-dark .border-slate-300,
+.volunteer-theme-dark .border-slate-100 {
+  border-color: #334155 !important;
+}
+
+.volunteer-theme-dark .divide-slate-100 > :not(:first-child) {
+  border-color: #334155 !important;
+}
+
+.volunteer-theme-dark input,
+.volunteer-theme-dark select,
+.volunteer-theme-dark textarea {
+  background-color: #0f172a;
+  color: #e2e8f0;
+}
+
+.volunteer-theme-dark input::placeholder,
+.volunteer-theme-dark textarea::placeholder {
+  color: #94a3b8;
+}
+
+.volunteer-theme-dark .hover\:bg-slate-100:hover {
+  background-color: #334155 !important;
+}
+
+.volunteer-theme-dark .hover\:bg-slate-50:hover {
+  background-color: #334155 !important;
+}

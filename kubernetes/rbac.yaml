@@ -1,0 +1,46 @@
+# Least-privilege RBAC for Volunteer Management System workloads
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vms-backend-sa
+  namespace: volunteer-management
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vms-frontend-sa
+  namespace: volunteer-management
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vms-mysql-sa
+  namespace: volunteer-management
+automountServiceAccountToken: false
+---
+# Read-only Role for CI/CD or operational diagnostics within the namespace
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: vms-deployer-readonly
+  namespace: volunteer-management
+rules:
+  - apiGroups: ["", "apps", "autoscaling", "networking.k8s.io"]
+    resources: ["pods", "services", "deployments", "statefulsets", "horizontalpodautoscalers", "ingresses", "events"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: vms-deployer-readonly-binding
+  namespace: volunteer-management
+subjects:
+  - kind: ServiceAccount
+    name: vms-backend-sa
+    namespace: volunteer-management
+roleRef:
+  kind: Role
+  name: vms-deployer-readonly
+  apiGroup: rbac.authorization.k8s.io

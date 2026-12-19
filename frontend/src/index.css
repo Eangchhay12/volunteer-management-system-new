@@ -1,5 +1,29 @@
 @import "tailwindcss";
 
+html.admin-portal-scrollbar-hidden,
+body.admin-portal-scrollbar-hidden {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html.admin-portal-scrollbar-hidden::-webkit-scrollbar,
+body.admin-portal-scrollbar-hidden::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.admin-sidebar-navigation {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.admin-sidebar-navigation::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 .volunteer-theme-dark {
   background-color: #0f172a;
   color: #e2e8f0;

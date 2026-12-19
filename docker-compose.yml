@@ -52,6 +52,9 @@ services:
       QUEUE_CONNECTION: database
       CORS_ALLOWED_ORIGINS: http://localhost:${FRONTEND_PORT:-5174},http://127.0.0.1:${FRONTEND_PORT:-5174}
       SANCTUM_STATEFUL_DOMAINS: localhost,localhost:${FRONTEND_PORT:-5174},127.0.0.1
+      ADMIN_MANAGER_EMAIL: ${ADMIN_MANAGER_EMAIL:-Eangchhay13@gmail.com}
+      ADMIN_MANAGER_PASSWORD: ${ADMIN_MANAGER_PASSWORD:-Chhay12345678}
+      ADMIN_MANAGER_NAME: ${ADMIN_MANAGER_NAME:-VolunteerHub Admin}
       RUN_MIGRATIONS: "true"
       RUN_SEEDERS: "true"
     ports:

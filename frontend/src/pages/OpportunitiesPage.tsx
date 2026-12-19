@@ -103,9 +103,18 @@ export function OpportunitiesPage() {
           {opportunities.map((opp) => (
             <article
               key={opp.id}
-              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+              className="flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
             >
-              <div>
+              {(opp.image_url || opp.image_urls?.[0]) && (
+                <Link to={`/opportunities/${opp.slug}`} className="mx-auto block w-full max-w-[420px] px-4 pt-4">
+                  <img
+                    src={opp.image_urls?.[0] || opp.image_url || ''}
+                    alt={opp.title}
+                    className="block h-auto w-full rounded-xl object-contain"
+                  />
+                </Link>
+              )}
+              <div className="p-6">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
                     {opp.category?.name ?? 'Community'}
@@ -136,7 +145,7 @@ export function OpportunitiesPage() {
                 <p className="mt-3 line-clamp-3 text-sm text-slate-600">{opp.summary}</p>
               </div>
 
-              <div className="mt-5 space-y-3 border-t border-slate-100 pt-4">
+              <div className="mx-6 mt-5 space-y-3 border-t border-slate-100 pb-6 pt-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                   <span className="inline-flex items-center gap-1">
                     <MapPin className="h-3.5 w-3.5 text-slate-400" />

@@ -5,12 +5,15 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
 use App\Models\Opportunity;
+use App\Services\StorageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 class AdminOpportunityController extends Controller
 {
+    public function __construct(private readonly StorageService $storage) {}
+
     public function index(Request $request): JsonResponse
     {
         $query = Opportunity::query()
@@ -40,6 +43,15 @@ class AdminOpportunityController extends Controller
             ->orderByDesc('created_at')
             ->paginate($request->integer('per_page', 12));
 
+        $opportunities->getCollection()->transform(function (Opportunity $opportunity) {
+            $paths = $opportunity->image_paths ?: ($opportunity->image_path ? [$opportunity->image_path] : []);
+            $opportunity->setAttribute('image_urls', array_values(array_filter(array_map(
+                fn (?string $path) => $this->storage->url($path),
+                $paths
+            ))));
+            return $opportunity;
+        });
+
         return response()->json($opportunities);
     }
 
@@ -59,7 +71,18 @@ class AdminOpportunityController extends Controller
             'slots_total' => ['required', 'integer', 'min:1', 'max:5000'],
             'status' => ['in:draft,published,closed,completed,cancelled'],
             'skills_required' => ['nullable', 'array'],
+            'images' => ['required', 'array', 'min:1', 'max:4'],
+            'images.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
+
+        $images = $request->file('images', []);
+        unset($validated['images']);
+        $imagePaths = [];
+        foreach ($images as $image) {
+            $imagePaths[] = $this->storage->storeMedia($image, 'opportunity_images');
+        }
+        $validated['image_path'] = $imagePaths[0];
+        $validated['image_paths'] = $imagePaths;
 
         $baseSlug = Str::slug($validated['title']);
         $slug = $baseSlug;
@@ -110,8 +133,21 @@ class AdminOpportunityController extends Controller
             'slots_total' => ['required', 'integer', 'min:1', 'max:5000'],
             'status' => ['in:draft,published,closed,completed,cancelled'],
             'skills_required' => ['nullable', 'array'],
+            'images' => ['nullable', 'array', 'max:4'],
+            'images.*' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ]);
 
+        if ($request->hasFile('images')) {
+            $imagePaths = [];
+            foreach ($request->file('images', []) as $image) {
+                $imagePaths[] = $this->storage->storeMedia($image, 'opportunity_images');
+            }
+            if ($imagePaths) {
+                $validated['image_path'] = $imagePaths[0];
+                $validated['image_paths'] = $imagePaths;
+            }
+        }
+        unset($validated['images']);
         $opp->update($validated);
 
         ActivityLog::create([

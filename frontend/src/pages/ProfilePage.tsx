@@ -86,13 +86,15 @@ export function ProfilePage() {
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center">
           {user?.avatar_url ? (
-            <img
-              src={user.avatar_url}
-              alt={user.name}
-              className="h-20 w-20 rounded-2xl object-cover ring-2 ring-emerald-100"
-            />
+            <div className="h-[120px] w-[120px] shrink-0 overflow-hidden rounded-2xl bg-slate-50 ring-2 ring-emerald-100">
+              <img
+                src={user.avatar_url}
+                alt={user.name}
+                className="h-full w-full object-contain"
+              />
+            </div>
           ) : (
-            <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-emerald-600 text-2xl font-bold text-white">
+            <div className="flex h-[120px] w-[120px] items-center justify-center rounded-2xl bg-emerald-600 text-3xl font-bold text-white">
               {user?.name?.charAt(0).toUpperCase() ?? 'V'}
             </div>
           )}

@@ -12,6 +12,7 @@ import {
   ClipboardList,
   Eye,
   FileText,
+  ImagePlus,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -78,8 +79,13 @@ const navigation = [
 
 function getErrorMessage(error: unknown): string {
   if (typeof error === 'object' && error !== null && 'response' in error) {
-    const response = (error as { response?: { data?: { message?: string } } }).response;
-    if (response?.data?.message) return response.data.message;
+    const response = (error as { response?: { data?: { message?: string; errors?: Record<string, string[] | string> } } }).response;
+    const data = response?.data;
+    if (data?.errors) {
+      const messages = Object.values(data.errors).flatMap((value) => Array.isArray(value) ? value : [value]);
+      if (messages.length) return messages.join(' ');
+    }
+    if (data?.message) return data.message;
   }
   return 'Something went wrong. Please try again.';
 }
@@ -104,6 +110,16 @@ export function AdminPortal() {
   const [checking, setChecking] = useState(!isLoginPage && Boolean(localStorage.getItem('vms_admin_token')));
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('vms_admin_sidebar_collapsed') === 'true');
+
+  useEffect(() => {
+    document.documentElement.classList.add('admin-portal-scrollbar-hidden');
+    document.body.classList.add('admin-portal-scrollbar-hidden');
+
+    return () => {
+      document.documentElement.classList.remove('admin-portal-scrollbar-hidden');
+      document.body.classList.remove('admin-portal-scrollbar-hidden');
+    };
+  }, []);
 
   useEffect(() => {
     const token = localStorage.getItem('vms_admin_token');
@@ -195,7 +211,7 @@ export function AdminPortal() {
           <button className="rounded-lg p-2 text-slate-500 transition hover:bg-white/10 hover:text-white lg:hidden" onClick={() => setMobileMenuOpen(false)} aria-label="Close menu"><X size={18} /></button>
         </div>
         <div className={`px-5 pt-7 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-600 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>Workspace</div>
-        <nav className="mt-4 flex-1 space-y-1 overflow-y-auto px-3">
+        <nav className="admin-sidebar-navigation mt-4 flex-1 space-y-1 overflow-y-auto px-3">
           {navigation.map(({ label, path, icon: Icon }) => (
             <Link
               key={path}
@@ -547,6 +563,8 @@ function AdminSection({ admin, onAdminUpdate }: { admin: AdminUser; onAdminUpdat
   const [error, setError] = useState('');
   const [selectedVolunteerId, setSelectedVolunteerId] = useState<number | null>(null);
   const [recordDialog, setRecordDialog] = useState<{ mode: 'view' | 'edit' | 'create'; record?: Record<string, unknown> } | null>(null);
+  const [opportunityCreateOpen, setOpportunityCreateOpen] = useState(false);
+  const [opportunityEditRecord, setOpportunityEditRecord] = useState<Record<string, unknown> | null>(null);
   const config = sections[section];
 
   useEffect(() => {
@@ -593,6 +611,10 @@ function AdminSection({ admin, onAdminUpdate }: { admin: AdminUser; onAdminUpdat
   };
 
   const create = async () => {
+    if (section === 'opportunities') {
+      setOpportunityCreateOpen(true);
+      return;
+    }
     if (section === 'organizations' || section === 'categories') {
       setRecordDialog({ mode: 'create' });
       return;
@@ -658,6 +680,9 @@ function AdminSection({ admin, onAdminUpdate }: { admin: AdminUser; onAdminUpdat
                     onEdit={section === 'organizations' || section === 'categories' ? (id) => {
                       const record = rows.find((item) => Number(item.id) === id);
                       if (record) setRecordDialog({ mode: 'edit', record });
+                    } : section === 'opportunities' ? (id) => {
+                      const record = rows.find((item) => Number(item.id) === id);
+                      if (record) setOpportunityEditRecord(record);
                     } : undefined}
                     onAction={(action, method, value) => void mutate(action, method, value)}
                   /></td>
@@ -668,6 +693,21 @@ function AdminSection({ admin, onAdminUpdate }: { admin: AdminUser; onAdminUpdat
         )}
       </div>
       {section === 'volunteers' && selectedVolunteerId !== null && <VolunteerDetailsDialog volunteerId={selectedVolunteerId} onClose={() => setSelectedVolunteerId(null)} />}
+      {section === 'opportunities' && opportunityCreateOpen && <OpportunityCreateDialog
+        onClose={() => setOpportunityCreateOpen(false)}
+        onSaved={() => {
+          setOpportunityCreateOpen(false);
+          setReload((value) => value + 1);
+        }}
+      />}
+      {section === 'opportunities' && opportunityEditRecord && <OpportunityCreateDialog
+        record={opportunityEditRecord}
+        onClose={() => setOpportunityEditRecord(null)}
+        onSaved={() => {
+          setOpportunityEditRecord(null);
+          setReload((value) => value + 1);
+        }}
+      />}
       {(section === 'organizations' || section === 'categories') && recordDialog && <OrganizationCategoryDialog
         section={section}
         mode={recordDialog.mode}
@@ -704,7 +744,11 @@ function RowActions({ section, row, onAction, onView, onEdit }: { section: strin
     <button onClick={() => onEdit?.(id)} aria-label={`Edit ${section === 'organizations' ? 'organization' : 'category'}`} title="Edit" className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-amber-200 hover:bg-amber-50 hover:text-amber-700 focus:outline-none focus:ring-4 focus:ring-amber-500/10"><Pencil size={16} /></button>
     <button onClick={() => window.confirm(`Delete this ${section === 'organizations' ? 'organization' : 'category'}?`) && onAction(`/admin/${section}/${id}`, 'delete')} aria-label={`Delete ${section === 'organizations' ? 'organization' : 'category'}`} title="Delete" className="grid h-10 w-10 place-items-center rounded-xl border border-rose-100 bg-rose-50 text-rose-600 transition hover:border-rose-200 hover:bg-rose-100 focus:outline-none focus:ring-4 focus:ring-rose-500/10"><Trash2 size={16} /></button>
   </div>;
-  if (section === 'opportunities') return <div className="inline-flex gap-3"><button onClick={() => onAction(`/admin/opportunities/${id}/publish`, 'patch')} className="text-xs font-semibold text-blue-600">{row.status === 'published' ? 'Unpublish' : 'Publish'}</button><button onClick={() => window.confirm('Delete this opportunity?') && onAction(`/admin/opportunities/${id}`, 'delete')} className="text-xs font-semibold text-red-600">Delete</button></div>;
+  if (section === 'opportunities') return <div className="inline-flex items-center gap-1.5">
+    <button onClick={() => onEdit?.(id)} aria-label="Edit opportunity" title="Edit opportunity" className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-amber-200 hover:bg-amber-50 hover:text-amber-700 focus:outline-none focus:ring-4 focus:ring-amber-500/10"><Pencil size={16} /></button>
+    <button onClick={() => onAction(`/admin/opportunities/${id}/publish`, 'patch')} aria-label={row.status === 'published' ? 'Unpublish opportunity' : 'Publish opportunity'} title={row.status === 'published' ? 'Unpublish' : 'Publish'} className="grid h-10 w-10 place-items-center rounded-xl border border-blue-100 bg-blue-50 text-blue-600 transition hover:bg-blue-100 focus:outline-none focus:ring-4 focus:ring-blue-500/10">{row.status === 'published' ? <Eye size={16} /> : <RefreshCw size={16} />}</button>
+    <button onClick={() => window.confirm('Delete this opportunity?') && onAction(`/admin/opportunities/${id}`, 'delete')} aria-label="Delete opportunity" title="Delete opportunity" className="grid h-10 w-10 place-items-center rounded-xl border border-rose-100 bg-rose-50 text-rose-600 transition hover:border-rose-200 hover:bg-rose-100 focus:outline-none focus:ring-4 focus:ring-rose-500/10"><Trash2 size={16} /></button>
+  </div>;
   if (section === 'applications') return <div className="inline-flex gap-2"><button onClick={() => onAction(`/admin/applications/${id}/status`, 'patch', { status: 'approved' })} className="text-xs font-semibold text-green-700">Approve</button><button onClick={() => onAction(`/admin/applications/${id}/status`, 'patch', { status: 'rejected' })} className="text-xs font-semibold text-red-600">Reject</button></div>;
   return null;
 }
@@ -1033,6 +1077,163 @@ async function showCreateDialog(section: string): Promise<Record<string, unknown
   const slots = Number(window.prompt('Volunteer capacity', '10') ?? 0);
   if (!Number.isInteger(slots) || slots < 1) return null;
   return { organization_id: orgs[0].id, title: title.trim(), summary: summary.trim(), description: description.trim(), slots_total: slots, status: 'draft' };
+}
+
+function OpportunityCreateDialog({ record, onClose, onSaved }: { record?: Record<string, unknown>; onClose: () => void; onSaved: () => void }) {
+  const [organizations, setOrganizations] = useState<Array<{ id: number; name: string }>>([]);
+  const [categories, setCategories] = useState<Array<{ id: number; name: string }>>([]);
+  const [organizationId, setOrganizationId] = useState(record?.organization_id ? String(record.organization_id) : '');
+  const [categoryId, setCategoryId] = useState(record?.category_id ? String(record.category_id) : '');
+  const [title, setTitle] = useState(typeof record?.title === 'string' ? record.title : '');
+  const [summary, setSummary] = useState(typeof record?.summary === 'string' ? record.summary : '');
+  const [description, setDescription] = useState(typeof record?.description === 'string' ? record.description : '');
+  const [location, setLocation] = useState(typeof record?.location === 'string' ? record.location : '');
+  const [startsAt, setStartsAt] = useState(typeof record?.starts_at === 'string' ? record.starts_at.slice(0, 16) : '');
+  const [endsAt, setEndsAt] = useState(typeof record?.ends_at === 'string' ? record.ends_at.slice(0, 16) : '');
+  const [deadline, setDeadline] = useState(typeof record?.application_deadline === 'string' ? record.application_deadline.slice(0, 16) : '');
+  const [slots, setSlots] = useState(record?.slots_total ? String(record.slots_total) : '10');
+  const [status, setStatus] = useState(typeof record?.status === 'string' ? record.status : 'published');
+  const [images, setImages] = useState<Array<{ file: File; preview: string }>>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    Promise.all([
+      adminClient.get('/admin/organizations', { params: { per_page: 100 } }),
+      adminClient.get('/admin/categories', { params: { per_page: 100 } }),
+    ]).then(([orgResult, categoryResult]) => {
+      setOrganizations(Array.isArray(orgResult.data.data) ? orgResult.data.data : []);
+      setCategories(Array.isArray(categoryResult.data.data) ? categoryResult.data.data : []);
+    }).catch((requestError: unknown) => setError(getErrorMessage(requestError)));
+  }, []);
+
+  const chooseImages = (files: FileList | null) => {
+    if (!files) return;
+    const additions = Array.from(files).slice(0, 4 - images.length).map((file) => ({
+      file,
+      preview: URL.createObjectURL(file),
+    }));
+    setImages((current) => [...current, ...additions].slice(0, 4));
+  };
+
+  const removeImage = (index: number) => {
+    setImages((current) => {
+      const removed = current[index];
+      if (removed) URL.revokeObjectURL(removed.preview);
+      return current.filter((_, imageIndex) => imageIndex !== index);
+    });
+  };
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!record && (images.length < 1 || images.length > 4)) {
+      setError('Please select 1 to 4 opportunity images.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      if (record) {
+        const fields = {
+          organization_id: Number(organizationId),
+          ...(categoryId ? { category_id: Number(categoryId) } : {}),
+          title,
+          summary,
+          description,
+          ...(location ? { location } : {}),
+          ...(startsAt ? { starts_at: startsAt } : {}),
+          ...(endsAt ? { ends_at: endsAt } : {}),
+          ...(deadline ? { application_deadline: deadline } : {}),
+          slots_total: Number(slots),
+          status,
+        };
+        if (images.length === 0) {
+          await adminClient.put(`/admin/opportunities/${record.id}`, fields);
+        } else {
+          const payload = new FormData();
+          Object.entries(fields).forEach(([key, value]) => payload.append(key, String(value)));
+          payload.append('_method', 'PUT');
+          images.forEach(({ file }) => payload.append('images[]', file));
+          await adminClient.post(`/admin/opportunities/${record.id}`, payload);
+        }
+      } else {
+        const payload = new FormData();
+        payload.append('organization_id', organizationId);
+        if (categoryId) payload.append('category_id', categoryId);
+        payload.append('title', title);
+        payload.append('summary', summary);
+        payload.append('description', description);
+        if (location) payload.append('location', location);
+        if (startsAt) payload.append('starts_at', startsAt);
+        if (endsAt) payload.append('ends_at', endsAt);
+        if (deadline) payload.append('application_deadline', deadline);
+        payload.append('slots_total', slots);
+        payload.append('status', status);
+        images.forEach(({ file }) => payload.append('images[]', file));
+        await adminClient.post('/admin/opportunities', payload);
+      }
+      onSaved();
+    } catch (requestError: unknown) {
+      setError(getErrorMessage(requestError));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const inputClass = 'mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10';
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 p-0 backdrop-blur-sm sm:items-center sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section role="dialog" aria-modal="true" aria-labelledby="create-opportunity-title" className="max-h-[96vh] w-full max-w-5xl overflow-hidden rounded-t-3xl bg-slate-50 shadow-2xl sm:rounded-3xl">
+        <div className="flex items-center justify-between border-b border-slate-200 bg-white px-5 py-4 sm:px-7">
+          <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-600">Opportunity</p><h2 id="create-opportunity-title" className="mt-1 text-xl font-semibold text-slate-900">Create a new opportunity</h2></div>
+          <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-xl text-slate-500 hover:bg-slate-100" aria-label="Close"><X size={20} /></button>
+        </div>
+        <form onSubmit={submit} className="max-h-[calc(96vh-73px)] overflow-y-auto">
+          <div className="grid gap-6 p-5 md:grid-cols-[minmax(0,1.05fr)_minmax(280px,.95fr)] sm:p-7">
+            <div>
+              <div className="flex items-center justify-between"><span className="text-sm font-semibold text-slate-700">Opportunity images</span><span className="text-xs text-slate-400">{images.length}/4 selected · 1 required</span></div>
+              {images.length > 0 && <div className="mt-2 grid grid-cols-2 gap-2">
+                {images.map((image, index) => <div key={image.preview} className="group relative overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                  <img src={image.preview} alt={`Opportunity image ${index + 1}`} className="h-28 w-full object-cover" />
+                  <button type="button" onClick={() => removeImage(index)} className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-slate-950/70 text-white sm:opacity-0 sm:group-hover:opacity-100" aria-label={`Remove image ${index + 1}`}><X size={14} /></button>
+                  {index === 0 && <span className="absolute bottom-2 left-2 rounded-md bg-blue-600 px-2 py-1 text-[10px] font-semibold text-white">Cover</span>}
+                </div>)}
+              </div>}
+              {images.length < 4 && <label className="mt-2 flex h-28 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-100 text-center text-slate-500 hover:border-blue-400 hover:bg-blue-50/40">
+                <ImagePlus size={26} className="mb-2 text-blue-500" />
+                <span className="text-sm font-semibold">Add 1–4 images</span>
+                <span className="mt-1 text-[11px]">JPG, PNG or WebP · up to 5 MB each</span>
+                <input type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(event) => chooseImages(event.target.files)} />
+              </label>}
+            </div>
+            <div className="space-y-5">
+              <label className="block text-sm font-semibold text-slate-700">Organization<select required value={organizationId} onChange={(event) => setOrganizationId(event.target.value)} className={inputClass}><option value="">Select organization</option>{organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.name}</option>)}</select></label>
+              <label className="block text-sm font-semibold text-slate-700">Category<select value={categoryId} onChange={(event) => setCategoryId(event.target.value)} className={inputClass}><option value="">Select category</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+              <label className="block text-sm font-semibold text-slate-700">Title<input required maxLength={180} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Community beach cleanup" className={inputClass} /></label>
+              <label className="block text-sm font-semibold text-slate-700">Short summary<textarea required maxLength={320} rows={3} value={summary} onChange={(event) => setSummary(event.target.value)} placeholder="A short overview shown in opportunity cards" className={inputClass + ' resize-none'} /></label>
+            </div>
+          </div>
+          <div className="border-t border-slate-200 bg-white p-5 sm:p-7">
+            <div className="grid gap-5 md:grid-cols-2">
+              <label className="block text-sm font-semibold text-slate-700 md:col-span-2">Description<textarea required rows={5} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Describe responsibilities, impact, schedule and what volunteers should expect…" className={inputClass + ' resize-y'} /></label>
+              <label className="block text-sm font-semibold text-slate-700">Location<input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="City or meeting point" className={inputClass} /></label>
+              <label className="block text-sm font-semibold text-slate-700">Volunteer capacity<input required type="number" min={1} max={5000} value={slots} onChange={(event) => setSlots(event.target.value)} className={inputClass} /></label>
+              <label className="block text-sm font-semibold text-slate-700">Starts at<input type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} className={inputClass} /></label>
+              <label className="block text-sm font-semibold text-slate-700">Ends at<input type="datetime-local" value={endsAt} onChange={(event) => setEndsAt(event.target.value)} className={inputClass} /></label>
+              <label className="block text-sm font-semibold text-slate-700">Application deadline<input type="datetime-local" value={deadline} onChange={(event) => setDeadline(event.target.value)} className={inputClass} /></label>
+              <label className="block text-sm font-semibold text-slate-700">Status<select value={status} onChange={(event) => setStatus(event.target.value)} className={inputClass}><option value="published">Published</option><option value="draft">Draft</option><option value="closed">Closed</option></select></label>
+            </div>
+            {error && <div role="alert" className="mt-5 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
+            <div className="mt-6 flex justify-end gap-3">
+              <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
+              <button disabled={saving || !organizationId || (!record && images.length < 1)} className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 hover:bg-blue-700 disabled:opacity-60">{saving ? (record ? 'Saving…' : 'Creating…') : (record ? 'Save changes' : 'Create opportunity')}</button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
 }
 
 function StatusBadge({ status }: { status: string }) {

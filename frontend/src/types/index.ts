@@ -62,6 +62,7 @@ export interface Opportunity {
   summary: string;
   description: string;
   image_url: string | null;
+  image_urls?: string[];
   location: string | null;
   is_remote: boolean;
   starts_at: string | null;

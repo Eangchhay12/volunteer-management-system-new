@@ -20,6 +20,7 @@ class Opportunity extends Model
         'summary',
         'description',
         'image_path',
+        'image_paths',
         'location',
         'is_remote',
         'starts_at',
@@ -39,6 +40,7 @@ class Opportunity extends Model
             'ends_at' => 'datetime',
             'application_deadline' => 'datetime',
             'skills_required' => 'array',
+            'image_paths' => 'array',
         ];
     }
 

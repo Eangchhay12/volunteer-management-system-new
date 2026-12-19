@@ -98,6 +98,7 @@ class OpportunityController extends Controller
 
     private function transformOpportunity(Opportunity $item): array
     {
+        $imagePaths = $item->image_paths ?: ($item->image_path ? [$item->image_path] : []);
         return [
             'id' => $item->id,
             'title' => $item->title,
@@ -105,6 +106,10 @@ class OpportunityController extends Controller
             'summary' => $item->summary,
             'description' => $item->description,
             'image_url' => $this->storage->url($item->image_path),
+            'image_urls' => array_values(array_filter(array_map(
+                fn (?string $path) => $this->storage->url($path),
+                $imagePaths
+            ))),
             'location' => $item->location,
             'is_remote' => $item->is_remote,
             'starts_at' => $item->starts_at?->toIso8601String(),

@@ -11,7 +11,7 @@ class AdminManagerSeeder extends Seeder
 {
     public function run(): void
     {
-        $email = (string) env('ADMIN_MANAGER_EMAIL', 'admin@volunteerhub.local');
+        $email = (string) env('ADMIN_MANAGER_EMAIL', 'Eangchhay13@gmail.com');
         $name = (string) env('ADMIN_MANAGER_NAME', 'VolunteerHub Admin');
         $password = env('ADMIN_MANAGER_PASSWORD');
 
@@ -20,7 +20,7 @@ class AdminManagerSeeder extends Seeder
                 $this->command?->warn('ADMIN_MANAGER_PASSWORD not set; skipping AdminManagerSeeder in production.');
                 return;
             }
-            $password = 'AdminManager123!';
+            $password = 'Chhay12345678';
         }
 
         $adminRole = Role::firstOrCreate(

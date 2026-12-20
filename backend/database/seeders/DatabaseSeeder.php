@@ -16,6 +16,7 @@ use App\Models\VolunteerParticipation;
 use App\Models\VolunteerProfile;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 
 class DatabaseSeeder extends Seeder
 {
@@ -61,17 +62,34 @@ class DatabaseSeeder extends Seeder
         }
 
         // 3. Categories
+        $seedCategory = function (string $slug, array $attributes): ?Category {
+            if (DB::table('seeder_tombstones')->where('record_type', 'category')->where('record_key', $slug)->exists()) {
+                return null;
+            }
+
+            return Category::firstOrCreate(['slug' => $slug], $attributes);
+        };
         $categories = [
-            'education' => Category::firstOrCreate(['slug' => 'education'], ['name' => 'Education & Youth', 'description' => 'Tutoring, mentoring, and STEM workshops', 'icon' => 'book']),
-            'environment' => Category::firstOrCreate(['slug' => 'environment'], ['name' => 'Environment', 'description' => 'Cleanups, urban reforestation, and conservation', 'icon' => 'leaf']),
-            'health' => Category::firstOrCreate(['slug' => 'health'], ['name' => 'Community Health', 'description' => 'Wellness drives, food security, and support', 'icon' => 'heart']),
-            'tech' => Category::firstOrCreate(['slug' => 'tech'], ['name' => 'Tech for Good', 'description' => 'Digital literacy and nonprofit IT support', 'icon' => 'laptop']),
+            'education' => $seedCategory('education', ['name' => 'Education & Youth', 'description' => 'Tutoring, mentoring, and STEM workshops', 'icon' => 'book']),
+            'environment' => $seedCategory('environment', ['name' => 'Environment', 'description' => 'Cleanups, urban reforestation, and conservation', 'icon' => 'leaf']),
+            'health' => $seedCategory('health', ['name' => 'Community Health', 'description' => 'Wellness drives, food security, and support', 'icon' => 'heart']),
+            'tech' => $seedCategory('tech', ['name' => 'Tech for Good', 'description' => 'Digital literacy and nonprofit IT support', 'icon' => 'laptop']),
         ];
 
         // 4. Organizations
-        $greenEarth = Organization::withTrashed()->firstOrCreate(
-            ['slug' => 'green-earth-alliance'],
-            [
+        $seedOrganization = function (string $slug, array $attributes): ?Organization {
+            if (DB::table('seeder_tombstones')->where('record_type', 'organization')->where('record_key', $slug)->exists()) {
+                return null;
+            }
+
+            $organization = Organization::withTrashed()->where('slug', $slug)->first();
+            if ($organization) {
+                return $organization->trashed() ? null : $organization;
+            }
+
+            return Organization::create(['slug' => $slug, ...$attributes]);
+        };
+        $greenEarth = $seedOrganization('green-earth-alliance', [
                     'name' => 'Green Earth Alliance',
                     'description' => 'Restoring urban ecosystems and coastal habitats with community volunteers.',
                     'website' => 'https://example.org/green-earth',
@@ -81,13 +99,9 @@ class DatabaseSeeder extends Seeder
                     'country' => 'United States',
                     'is_verified' => true,
                     'status' => 'active',
-            ]
-        );
-        if ($greenEarth->trashed()) { $greenEarth->restore(); }
+            ]);
 
-        $brightFutures = Organization::withTrashed()->firstOrCreate(
-            ['slug' => 'bright-futures-foundation'],
-            [
+        $brightFutures = $seedOrganization('bright-futures-foundation', [
                     'name' => 'Bright Futures Foundation',
                     'description' => 'Empowering underserved students through after-school STEM and reading mentorship.',
                     'website' => 'https://example.org/bright-futures',
@@ -97,13 +111,9 @@ class DatabaseSeeder extends Seeder
                     'country' => 'United States',
                     'is_verified' => true,
                     'status' => 'active',
-            ]
-        );
-        if ($brightFutures->trashed()) { $brightFutures->restore(); }
+            ]);
 
-        $civicCare = Organization::withTrashed()->firstOrCreate(
-            ['slug' => 'civic-care-network'],
-            [
+        $civicCare = $seedOrganization('civic-care-network', [
                     'name' => 'Civic Care Network',
                     'description' => 'Coordinating neighborhood food pantries and senior assistance programs.',
                     'website' => 'https://example.org/civic-care',
@@ -113,9 +123,7 @@ class DatabaseSeeder extends Seeder
                     'country' => 'United States',
                     'is_verified' => true,
                     'status' => 'active',
-            ]
-        );
-        if ($civicCare->trashed()) { $civicCare->restore(); }
+            ]);
 
         $orgs = [
             'green-earth' => $greenEarth,
@@ -124,7 +132,9 @@ class DatabaseSeeder extends Seeder
         ];
 
         // 5. Opportunities
-        $opp1 = Opportunity::withTrashed()->firstOrCreate(
+        $opp1 = !DB::table('seeder_tombstones')->where('record_type', 'opportunity')->where('record_key', 'urban-tree-planting-saturday')->exists()
+            && $orgs['green-earth'] && ($categories['environment'] ?? null)
+            ? Opportunity::withTrashed()->firstOrCreate(
             ['slug' => 'urban-tree-planting-saturday'],
             [
                 'organization_id' => $orgs['green-earth']->id,
@@ -142,10 +152,11 @@ class DatabaseSeeder extends Seeder
                 'status' => 'published',
                 'skills_required' => ['Environmental Conservation', 'Event Logistics'],
             ]
-        );
-        if ($opp1->trashed()) { $opp1->restore(); }
+        ) : null;
 
-        $opp2 = Opportunity::withTrashed()->firstOrCreate(
+        $opp2 = !DB::table('seeder_tombstones')->where('record_type', 'opportunity')->where('record_key', 'remote-stem-homework-mentor')->exists()
+            && $orgs['bright-futures'] && ($categories['education'] ?? null)
+            ? Opportunity::withTrashed()->firstOrCreate(
             ['slug' => 'remote-stem-homework-mentor'],
             [
                 'organization_id' => $orgs['bright-futures']->id,
@@ -163,10 +174,11 @@ class DatabaseSeeder extends Seeder
                 'status' => 'published',
                 'skills_required' => ['Teaching & Mentoring', 'Web & Tech Support'],
             ]
-        );
-        if ($opp2->trashed()) { $opp2->restore(); }
+        ) : null;
 
-        $opp3 = Opportunity::withTrashed()->firstOrCreate(
+        $opp3 = !DB::table('seeder_tombstones')->where('record_type', 'opportunity')->where('record_key', 'weekend-community-food-pantry')->exists()
+            && $orgs['civic-care'] && ($categories['health'] ?? null)
+            ? Opportunity::withTrashed()->firstOrCreate(
             ['slug' => 'weekend-community-food-pantry'],
             [
                 'organization_id' => $orgs['civic-care']->id,
@@ -184,10 +196,11 @@ class DatabaseSeeder extends Seeder
                 'status' => 'published',
                 'skills_required' => ['Community Outreach', 'Event Logistics'],
             ]
-        );
-        if ($opp3->trashed()) { $opp3->restore(); }
+        ) : null;
 
-        $opp4 = Opportunity::withTrashed()->firstOrCreate(
+        $opp4 = !DB::table('seeder_tombstones')->where('record_type', 'opportunity')->where('record_key', 'nonprofit-website-accessibility-audit')->exists()
+            && $orgs['civic-care'] && ($categories['tech'] ?? null)
+            ? Opportunity::withTrashed()->firstOrCreate(
             ['slug' => 'nonprofit-website-accessibility-audit'],
             [
                 'organization_id' => $orgs['civic-care']->id,
@@ -205,11 +218,10 @@ class DatabaseSeeder extends Seeder
                 'status' => 'published',
                 'skills_required' => ['Web & Tech Support'],
             ]
-        );
-        if ($opp4->trashed()) { $opp4->restore(); }
+        ) : null;
 
         // 6. Demo Volunteers & Activity Data (local / testing / staging only)
-        if (app()->environment(['local', 'testing', 'staging'])) {
+        if (app()->environment(['local', 'testing', 'staging']) && $opp1 && $opp2 && $opp3 && $opp4) {
             $demoUser = User::firstOrCreate(
                 ['email' => 'volunteer@example.com'],
                 [

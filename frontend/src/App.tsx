@@ -3,7 +3,9 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
+import { Footer } from './components/Footer';
 import { OpportunitiesPage } from './pages/OpportunitiesPage';
+import { InformationPage } from './pages/InformationPage';
 import { OpportunityDetailPage } from './pages/OpportunityDetailPage';
 import { ApplicationsPage } from './pages/ApplicationsPage';
 import { HoursAndCertificatesPage } from './pages/HoursAndCertificatesPage';
@@ -43,17 +45,24 @@ function VolunteerPortal() {
   }, [theme]);
 
   return (
-    <div className={`volunteer-theme min-h-screen bg-slate-50 ${theme === 'dark' ? 'volunteer-theme-dark' : ''}`}>
+    <div className={`volunteer-theme flex min-h-screen flex-col bg-slate-50 ${theme === 'dark' ? 'volunteer-theme-dark' : ''}`}>
       <Navbar
         theme={theme}
         onToggleTheme={() => setTheme((current) => current === 'dark' ? 'light' : 'dark')}
       />
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-24 pt-8 sm:px-6 md:pb-8 lg:px-8">
         <Routes>
           <Route path="/" element={<OpportunitiesPage />} />
+          <Route path="/opportunities" element={<OpportunitiesPage />} />
           <Route path="/opportunities/:slug" element={<OpportunityDetailPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/about" element={<InformationPage />} />
+          <Route path="/contact" element={<InformationPage />} />
+          <Route path="/help" element={<InformationPage />} />
+          <Route path="/faq" element={<InformationPage />} />
+          <Route path="/privacy" element={<InformationPage />} />
+          <Route path="/terms" element={<InformationPage />} />
           <Route
             path="/applications"
             element={
@@ -81,6 +90,7 @@ function VolunteerPortal() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
+      <Footer />
     </div>
   );
 }

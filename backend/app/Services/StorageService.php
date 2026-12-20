@@ -41,4 +41,11 @@ class StorageService
 
         return $disk->url($path);
     }
+
+    public function delete(?string $path): void
+    {
+        if ($path) {
+            Storage::disk($this->diskName())->delete($path);
+        }
+    }
 }

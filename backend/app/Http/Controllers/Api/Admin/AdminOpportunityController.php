@@ -8,6 +8,7 @@ use App\Models\Opportunity;
 use App\Services\StorageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class AdminOpportunityController extends Controller
@@ -98,6 +99,10 @@ class AdminOpportunityController extends Controller
             'created_by' => $request->user()->id,
             'status' => $validated['status'] ?? 'published',
         ]);
+        DB::table('seeder_tombstones')
+            ->where('record_type', 'opportunity')
+            ->where('record_key', $opp->slug)
+            ->delete();
 
         ActivityLog::create([
             'user_id' => $request->user()->id,
@@ -195,7 +200,15 @@ class AdminOpportunityController extends Controller
     public function destroy(Request $request, int $id): JsonResponse
     {
         $opp = Opportunity::findOrFail($id);
-        $opp->delete();
+        $slug = $opp->slug;
+        foreach (array_unique(array_filter($opp->image_paths ?: ($opp->image_path ? [$opp->image_path] : []))) as $path) {
+            $this->storage->delete($path);
+        }
+        $opp->forceDelete();
+        DB::table('seeder_tombstones')->updateOrInsert(
+            ['record_type' => 'opportunity', 'record_key' => $slug],
+            ['deleted_at' => now()]
+        );
 
         ActivityLog::create([
             'user_id' => $request->user()->id,

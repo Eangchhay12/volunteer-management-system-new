@@ -642,7 +642,19 @@ function AdminSection({ admin, onAdminUpdate }: { admin: AdminUser; onAdminUpdat
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm shadow-slate-900/[0.03]">
         <div className="flex flex-col gap-3 border-b border-slate-100 bg-white p-4 sm:flex-row sm:items-center sm:px-5">
           {config.search && <label className="relative flex-1 sm:max-w-sm"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={`Search ${config.title.toLowerCase()}…`} className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-blue-500" /></label>}
-          {['volunteers', 'opportunities', 'applications', 'organizations'].includes(section) && <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-600 outline-none focus:border-blue-500"><option value="">All statuses</option>{(section === 'applications' ? ['pending', 'approved', 'rejected', 'completed'] : section === 'opportunities' ? ['draft', 'published', 'closed', 'completed'] : ['active', 'suspended']).map((status) => <option key={status} value={status}>{status}</option>)}</select>}
+          {section === 'applications'
+            ? <div className="flex flex-wrap items-center gap-2" aria-label="Filter applications by status">
+                {[['', 'All'], ['pending', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['completed', 'Completed']].map(([value, label]) =>
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setStatusFilter(value)}
+                    aria-pressed={statusFilter === value}
+                    className={`min-h-10 rounded-xl px-3.5 text-xs font-semibold capitalize transition focus:outline-none focus:ring-4 focus:ring-blue-500/10 ${statusFilter === value ? 'bg-blue-600 text-white shadow-sm' : 'border border-slate-200 bg-white text-slate-600 hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700'}`}
+                  >{label}</button>
+                )}
+              </div>
+            : ['volunteers', 'opportunities', 'organizations'].includes(section) && <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-600 outline-none focus:border-blue-500"><option value="">All statuses</option>{(section === 'opportunities' ? ['draft', 'published', 'closed', 'completed'] : ['active', 'suspended']).map((status) => <option key={status} value={status}>{status}</option>)}</select>}
           <span className="inline-flex items-center justify-center rounded-lg bg-slate-50 px-3 py-2.5 text-xs font-medium text-slate-500">{rows.length} {rows.length === 1 ? 'record' : 'records'}</span>
           <button onClick={() => setReload((value) => value + 1)} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"><RefreshCw size={15} />Refresh</button>
         </div>
@@ -664,7 +676,16 @@ function AdminSection({ admin, onAdminUpdate }: { admin: AdminUser; onAdminUpdat
                             <div><div className="font-semibold text-slate-800">{displayValue}</div><div className="mt-0.5 text-[11px] font-normal text-slate-400">Volunteer #{String(row.id)}</div></div>
                           </div>
                         : column.key === 'status'
-                          ? <StatusBadge status={String(value ?? 'unknown')} />
+                          ? section === 'applications'
+                            ? <select
+                                aria-label={`Change application status for row ${String(row.id)}`}
+                                value={String(value ?? 'pending')}
+                                onChange={(event) => void mutate(`/admin/applications/${String(row.id)}/status`, 'patch', { status: event.target.value })}
+                                className="min-h-10 min-w-32 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold capitalize text-slate-700 outline-none transition hover:border-blue-300 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+                              >
+                                {['pending', 'approved', 'rejected', 'completed'].map((status) => <option key={status} value={status}>{status}</option>)}
+                              </select>
+                            : <StatusBadge status={String(value ?? 'unknown')} />
                           : column.key.endsWith('_at') && value
                             ? new Date(String(value)).toLocaleDateString()
                             : displayValue}
@@ -742,14 +763,27 @@ function RowActions({ section, row, onAction, onView, onEdit }: { section: strin
   if (section === 'organizations' || section === 'categories') return <div className="inline-flex items-center gap-1.5">
     <button onClick={() => onView?.(id)} aria-label={`View ${section === 'organizations' ? 'organization' : 'category'}`} title="View details" className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-500/10"><Eye size={16} /></button>
     <button onClick={() => onEdit?.(id)} aria-label={`Edit ${section === 'organizations' ? 'organization' : 'category'}`} title="Edit" className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-amber-200 hover:bg-amber-50 hover:text-amber-700 focus:outline-none focus:ring-4 focus:ring-amber-500/10"><Pencil size={16} /></button>
-    <button onClick={() => window.confirm(`Delete this ${section === 'organizations' ? 'organization' : 'category'}?`) && onAction(`/admin/${section}/${id}`, 'delete')} aria-label={`Delete ${section === 'organizations' ? 'organization' : 'category'}`} title="Delete" className="grid h-10 w-10 place-items-center rounded-xl border border-rose-100 bg-rose-50 text-rose-600 transition hover:border-rose-200 hover:bg-rose-100 focus:outline-none focus:ring-4 focus:ring-rose-500/10"><Trash2 size={16} /></button>
+    <button onClick={() => window.confirm(`Permanently delete this ${section === 'organizations' ? 'organization' : 'category'}? This cannot be undone and seeders will not recreate it.`) && onAction(`/admin/${section}/${id}`, 'delete')} aria-label={`Permanently delete ${section === 'organizations' ? 'organization' : 'category'}`} title="Permanently delete" className="grid h-10 w-10 place-items-center rounded-xl border border-rose-100 bg-rose-50 text-rose-600 transition hover:border-rose-200 hover:bg-rose-100 focus:outline-none focus:ring-4 focus:ring-rose-500/10"><Trash2 size={16} /></button>
   </div>;
   if (section === 'opportunities') return <div className="inline-flex items-center gap-1.5">
     <button onClick={() => onEdit?.(id)} aria-label="Edit opportunity" title="Edit opportunity" className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-amber-200 hover:bg-amber-50 hover:text-amber-700 focus:outline-none focus:ring-4 focus:ring-amber-500/10"><Pencil size={16} /></button>
     <button onClick={() => onAction(`/admin/opportunities/${id}/publish`, 'patch')} aria-label={row.status === 'published' ? 'Unpublish opportunity' : 'Publish opportunity'} title={row.status === 'published' ? 'Unpublish' : 'Publish'} className="grid h-10 w-10 place-items-center rounded-xl border border-blue-100 bg-blue-50 text-blue-600 transition hover:bg-blue-100 focus:outline-none focus:ring-4 focus:ring-blue-500/10">{row.status === 'published' ? <Eye size={16} /> : <RefreshCw size={16} />}</button>
-    <button onClick={() => window.confirm('Delete this opportunity?') && onAction(`/admin/opportunities/${id}`, 'delete')} aria-label="Delete opportunity" title="Delete opportunity" className="grid h-10 w-10 place-items-center rounded-xl border border-rose-100 bg-rose-50 text-rose-600 transition hover:border-rose-200 hover:bg-rose-100 focus:outline-none focus:ring-4 focus:ring-rose-500/10"><Trash2 size={16} /></button>
+    <button onClick={() => window.confirm('Permanently delete this opportunity? This cannot be undone and seeders will not recreate it.') && onAction(`/admin/opportunities/${id}`, 'delete')} aria-label="Permanently delete opportunity" title="Permanently delete opportunity" className="grid h-10 w-10 place-items-center rounded-xl border border-rose-100 bg-rose-50 text-rose-600 transition hover:border-rose-200 hover:bg-rose-100 focus:outline-none focus:ring-4 focus:ring-rose-500/10"><Trash2 size={16} /></button>
   </div>;
-  if (section === 'applications') return <div className="inline-flex gap-2"><button onClick={() => onAction(`/admin/applications/${id}/status`, 'patch', { status: 'approved' })} className="text-xs font-semibold text-green-700">Approve</button><button onClick={() => onAction(`/admin/applications/${id}/status`, 'patch', { status: 'rejected' })} className="text-xs font-semibold text-red-600">Reject</button></div>;
+  if (section === 'applications') return <div className="inline-flex gap-2">
+    <button
+      type="button"
+      disabled={row.status === 'approved'}
+      onClick={() => onAction(`/admin/applications/${id}/status`, 'patch', { status: 'approved' })}
+      className="inline-flex min-h-10 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-semibold text-emerald-700 shadow-sm transition hover:bg-emerald-100 focus:outline-none focus:ring-4 focus:ring-emerald-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+    >Approve</button>
+    <button
+      type="button"
+      disabled={row.status === 'rejected'}
+      onClick={() => onAction(`/admin/applications/${id}/status`, 'patch', { status: 'rejected' })}
+      className="inline-flex min-h-10 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-3.5 text-xs font-semibold text-rose-700 shadow-sm transition hover:bg-rose-100 focus:outline-none focus:ring-4 focus:ring-rose-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+    >Reject</button>
+  </div>;
   return null;
 }
 

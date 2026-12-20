@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\Category;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class AdminCategoryController extends Controller
@@ -42,6 +43,10 @@ class AdminCategoryController extends Controller
             ...$validated,
             'slug' => $slug,
         ]);
+        DB::table('seeder_tombstones')
+            ->where('record_type', 'category')
+            ->where('record_key', $category->slug)
+            ->delete();
 
         ActivityLog::create([
             'user_id' => $request->user()->id,
@@ -88,7 +93,12 @@ class AdminCategoryController extends Controller
     public function destroy(Request $request, int $id): JsonResponse
     {
         $category = Category::findOrFail($id);
+        $slug = $category->slug;
         $category->delete();
+        DB::table('seeder_tombstones')->updateOrInsert(
+            ['record_type' => 'category', 'record_key' => $slug],
+            ['deleted_at' => now()]
+        );
 
         ActivityLog::create([
             'user_id' => $request->user()->id,

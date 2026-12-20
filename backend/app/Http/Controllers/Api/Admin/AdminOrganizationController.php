@@ -8,6 +8,7 @@ use App\Models\Organization;
 use App\Services\StorageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class AdminOrganizationController extends Controller
@@ -82,6 +83,10 @@ class AdminOrganizationController extends Controller
             'status' => $validated['status'] ?? 'active',
             'is_verified' => $validated['is_verified'] ?? true,
         ]);
+        DB::table('seeder_tombstones')
+            ->where('record_type', 'organization')
+            ->where('record_key', $org->slug)
+            ->delete();
 
         ActivityLog::create([
             'user_id' => $request->user()->id,
@@ -144,7 +149,22 @@ class AdminOrganizationController extends Controller
     public function destroy(Request $request, int $id): JsonResponse
     {
         $org = Organization::findOrFail($id);
-        $org->delete();
+        $slug = $org->slug;
+        $opportunitySlugs = $org->opportunities()->withTrashed()->pluck('slug');
+        if ($org->logo_path) {
+            $this->storage->delete($org->logo_path);
+        }
+        $org->forceDelete();
+        DB::table('seeder_tombstones')->updateOrInsert(
+            ['record_type' => 'organization', 'record_key' => $slug],
+            ['deleted_at' => now()]
+        );
+        foreach ($opportunitySlugs as $opportunitySlug) {
+            DB::table('seeder_tombstones')->updateOrInsert(
+                ['record_type' => 'opportunity', 'record_key' => $opportunitySlug],
+                ['deleted_at' => now()]
+            );
+        }
 
         ActivityLog::create([
             'user_id' => $request->user()->id,

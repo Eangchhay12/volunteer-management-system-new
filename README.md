@@ -83,6 +83,14 @@ Uploaded files (profile pictures, organization logos, opportunity images, and vo
 - **Local Development / Single-Node K8s**: `MEDIA_DISK=public` backed by a Docker volume or Kubernetes `PersistentVolumeClaim` (`backend-media-pvc`).
 - **Staging / Production**: Set `MEDIA_DISK=s3` and provide S3-compatible credentials (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_BUCKET`, `AWS_ENDPOINT`, `AWS_DEFAULT_REGION`) via Kubernetes Secrets.
 
+### Render Free deployment limitations
+
+Render Hobby Free Web Services do not include a persistent disk. Local Laravel `public` storage is ephemeral and uploaded files may be lost when a service restarts or redeploys. The `render.yaml` in this repository deliberately contains no paid disk or paid add-on.
+
+For permanent uploads, configure an external S3-compatible object storage provider and set `MEDIA_DISK=s3` and `FILESYSTEM_DISK=s3`, plus `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_BUCKET`, `AWS_ENDPOINT`, `AWS_DEFAULT_REGION`, `AWS_URL`, and `AWS_USE_PATH_STYLE_ENDPOINT` as required. Cloudflare R2 or another S3-compatible provider can be used; verify its current free-tier limits and pricing. Existing public local files are not deleted or migrated automatically.
+
+Render Free Web Services do not guarantee always-on availability and may sleep/spin down. Render does not establish this application's external MySQL database; an external MySQL provider must be configured manually. Migration should only be enabled after a real database connection has been verified. `RUN_SEEDERS=false` is the default to avoid automatic production seeding.
+
 ---
 
 ## Security & Scaling Highlights

@@ -31,8 +31,7 @@ jobs:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
         run: |
           if [ -z "$VITE_API_URL" ]; then
-            echo "Set repository variable VITE_API_URL to your Render backend API URL."
-            exit 1
+            echo "::warning::VITE_API_URL is not set; the build will use /api."
           fi
 
       - name: Install dependencies
@@ -42,7 +41,7 @@ jobs:
       - name: Build
         working-directory: frontend
         env:
-          VITE_API_URL: ${{ vars.VITE_API_URL }}
+          VITE_API_URL: ${{ vars.VITE_API_URL || '/api' }}
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
         run: |
           npm run build

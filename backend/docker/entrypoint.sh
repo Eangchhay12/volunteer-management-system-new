@@ -60,30 +60,70 @@ fi
 
 # Optionally run migrations when explicitly requested (e.g. local dev or init container)
 if [ "${RUN_MIGRATIONS:-false}" = "true" ]; then
-  echo "Waiting for database connection..."
-  ATTEMPTS=0
-  until php -r '
-    try {
-      $options = [];
-      $sslCa = getenv("MYSQL_ATTR_SSL_CA");
-      if ($sslCa) {
+until php -r '
+try {
+    $options = [];
+
+    $sslCa = getenv("MYSQL_ATTR_SSL_CA");
+
+    if ($sslCa) {
         $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCa;
-      }
-      new PDO(
-        "mysql:host=" . getenv("DB_HOST") . ";port=" . (getenv("DB_PORT") ?: 3306) . ";dbname=" . getenv("DB_DATABASE"),
+    }
+
+    $dsn = "mysql:host=" . getenv("DB_HOST")
+        . ";port=" . (getenv("DB_PORT") ?: 3306)
+        . ";dbname=" . getenv("DB_DATABASE");
+
+    new PDO(
+        $dsn,
         getenv("DB_USERNAME"),
         getenv("DB_PASSWORD"),
         $options
-      );
-      exit(0);
-    } catch (Throwable $e) {
-      fwrite(STDERR, $e->getMessage() . PHP_EOL);
-      exit(1);
-    }
-  '; do
+    );
+
+    exit(0);
+} catch (Throwable $e) {
+    fwrite(STDERR, "Database connection error: " . $e->getMessage() . PHP_EOL);
+    exit(1);
+}
+'; do
     ATTEMPTS=$((ATTEMPTS + 1))
+    echo "Waiting for database... attempt $ATTEMPTS/30"
+
     if [ "$ATTEMPTS" -ge 30 ]; then
-      echo "Database connection timed out after 30 attempts."
+        echo "Database connection failed after 30 attempts." >&2
+        exit 1
+    fi
+
+    sleep 2
+done
+
+echo "Database connection successful."
+  # echo "Waiting for database connection..."
+  # ATTEMPTS=0
+  # until php -r '
+  #   try {
+  #     $options = [];
+  #     $sslCa = getenv("MYSQL_ATTR_SSL_CA");
+  #     if ($sslCa) {
+  #       $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCa;
+  #     }
+  #     new PDO(
+  #       "mysql:host=" . getenv("DB_HOST") . ";port=" . (getenv("DB_PORT") ?: 3306) . ";dbname=" . getenv("DB_DATABASE"),
+  #       getenv("DB_USERNAME"),
+  #       getenv("DB_PASSWORD"),
+  #       $options
+  #     );
+  #     exit(0);
+  #   } catch (Throwable $e) {
+  #     fwrite(STDERR, $e->getMessage() . PHP_EOL);
+  #     exit(1);
+  #   }
+  # '; do
+  #   ATTEMPTS=$((ATTEMPTS + 1))
+  #   if [ "$ATTEMPTS" -ge 30 ]; then
+  #     # echo "Database connection timed out after 30 attempts."
+  #     echo "Database connection successful.
       exit 1
     fi
     sleep 2

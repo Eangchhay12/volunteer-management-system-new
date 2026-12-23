@@ -25,7 +25,7 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 export function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
         <Routes>
           <Route path="/admin/*" element={<AdminPortal />} />
           <Route path="*" element={<VolunteerPortal />} />

@@ -106,3 +106,16 @@ Render Free Web Services do not guarantee always-on availability and may sleep/s
 
 - Full Kubernetes deployment instructions & commands: [docs/KUBERNETES_DEPLOYMENT.md](docs/KUBERNETES_DEPLOYMENT.md)
 - Database backup & restore procedures: [docs/BACKUP_AND_RESTORE.md](docs/BACKUP_AND_RESTORE.md)
+
+---
+
+## GitHub Pages Frontend Deployment
+
+The `Deploy Frontend to GitHub Pages` workflow builds `frontend/` and publishes `frontend/dist`.
+
+1. In the GitHub repository, open **Settings → Pages** and select **GitHub Actions** as the source.
+2. Add repository variable `VITE_API_URL` (for example, `https://api.example.com/api`) under **Settings → Secrets and variables → Actions → Variables**. It must use HTTPS.
+3. Push to `main` or run the workflow manually.
+4. GitHub Pages serves project sites at `/<repository>/`; the workflow and Vite configuration set the matching base path.
+
+GitHub Pages provides static hosting and does not support custom response-header rules such as CSP or `X-Content-Type-Options`. Configure security headers at a CDN/proxy in front of Pages if required. Keep secrets out of `VITE_*` variables because Vite embeds them in public frontend assets.
